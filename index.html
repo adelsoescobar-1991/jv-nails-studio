@@ -5,34 +5,69 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JV NAILS STUDIO — Tarjeta Digital</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #f6f1fb; color: #2b1d38; margin: 0; padding: 24px; }
-    .card { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 20px; padding: 24px; box-shadow: 0 10px 30px rgba(74,39,107,.1); }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f6f1fb; color: #2b1d38; margin: 0; padding: 20px; }
+    .tarjeta { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 20px; padding: 22px; box-shadow: 0 8px 24px rgba(43,29,56,.08); }
     h1 { margin: 0 0 4px; font-size: 24px; color: #5b2d82; }
-    .sub { margin: 0 0 16px; color: #6d5b7b; font-size: 14px; }
-    .status { display: inline-block; padding: 6px 12px; border-radius: 999px; background: #efe4fa; color: #5b2d82; font-size: 13px; font-weight: 600; }
-    input, button { width: 100%; box-sizing: border-box; margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-size: 15px; }
+    .sub { margin: 0 0 14px; color: #6d5b7b; font-size: 14px; }
+    .estado { display: inline-block; padding: 6px 12px; border-radius: 999px; background: #efe4fa; color: #5b2d82; font-size: 12px; font-weight: 600; }
+    input, button { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 12px 14px; border-radius: 12px; font-size: 15px; }
     input { border: 1px solid #d5c5e6; }
     button { border: 0; background: #6d3b9e; color: #fff; font-weight: 600; cursor: pointer; }
-    .out { margin-top: 16px; padding: 14px; border-radius: 12px; background: #faf6fd; font-size: 14px; white-space: pre-line; }
+    button.secundario { background: #ece2f7; color: #48246b; }
+    .salida { margin-top: 14px; padding: 14px; border-radius: 12px; background: #faf6fd; border: 1px solid #e6d8f5; white-space: pre-line; font-size: 14px; }
+    hr { border: 0; border-top: 1px solid #ede2f8; margin: 20px 0; }
+    h2 { margin: 0 0 8px; font-size: 18px; color: #48246b; }
+    .oculto { display: none; }
+    .fila-btns { display: flex; gap: 8px; }
+    .fila-btns button { margin-top: 8px; }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div class="tarjeta">
     <h1>JV NAILS STUDIO</h1>
     <p class="sub">María Amaro · Tel. 931826799</p>
-    <div id="estado" class="status">Conectando a Firebase...</div>
+    <div id="estado" class="estado">Conectando a Firebase...</div>
 
     <input id="telefono" type="tel" placeholder="Teléfono o DNI de la clienta" />
     <button id="buscar" type="button">Consultar tarjeta</button>
-    <div id="resultado" class="out">Ingresa un número para ver sellos y mantenimiento (20 días).</div>
+    <div id="resultado" class="salida">Ingresa un número para ver sellos y mantenimiento (20 días).</div>
+
+    <div id="boxRegistro" class="oculto">
+      <hr />
+      <h2>Registrar clienta nueva (0 sellos)</h2>
+      <input id="nombreNueva" type="text" placeholder="Nombre completo de la clienta" />
+      <button id="crearCliente" type="button">Crear tarjeta en 0 sellos</button>
+    </div>
+
+    <hr />
+    <h2>Modo Estudio (María)</h2>
+    <div id="loginAdmin">
+      <input id="correoAdmin" type="email" value="mariadeescobar.24@gmail.com" />
+      <input id="claveAdmin" type="password" placeholder="Contraseña de María" />
+      <button id="btnLogin" type="button">Iniciar sesión</button>
+    </div>
+
+    <div id="panelAdmin" class="oculto">
+      <div id="infoAdmin" class="sub"></div>
+      <div class="fila-btns">
+        <button id="sumarSello" type="button">+1 Sello</button>
+        <button id="resetSellos" class="secundario" type="button">Reiniciar a 0</button>
+      </div>
+      <button id="btnLogout" class="secundario" type="button">Cerrar sesión</button>
+    </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-    const FIREBASE_CONFIG = {
-      apiKey: "AIzaSyAxpjv6EXfI-oMc76pDuR_wY70jJH0WXKY",
+    const firebaseConfig = {
+      apiKey: "AIzaSyAxpjv6EXFi-oMc76pDuR_wY70jJHOWXKY",
       authDomain: "jv-nails-studio-9a805.firebaseapp.com",
       projectId: "jv-nails-studio-9a805",
       storageBucket: "jv-nails-studio-9a805.firebasestorage.app",
@@ -40,32 +75,123 @@
       appId: "1:1086111425976:web:3c8a4d19692a2480155b4d"
     };
 
-    const app = initializeApp(FIREBASE_CONFIG);
+    const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+    const auth = getAuth(app);
+
     const estadoEl = document.getElementById("estado");
     const resultadoEl = document.getElementById("resultado");
+    const boxRegistroEl = document.getElementById("boxRegistro");
+    const loginAdminEl = document.getElementById("loginAdmin");
+    const panelAdminEl = document.getElementById("panelAdmin");
+    const infoAdminEl = document.getElementById("infoAdmin");
+
+    let ultimoIdConsultado = "";
+    let ultimosSellos = 0;
 
     estadoEl.textContent = "Conectado en vivo (Firebase)";
+
+    async function consultarCliente(id) {
+      const ref = doc(db, "clientas", id);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        ultimoIdConsultado = id;
+        ultimosSellos = 0;
+        boxRegistroEl.classList.remove("oculto");
+        resultadoEl.textContent = "No se encontró registro para: " + id + "\nPuedes registrarla abajo con 0 sellos.";
+        return;
+      }
+      boxRegistroEl.classList.add("oculto");
+      const d = snap.data();
+      ultimoIdConsultado = id;
+      ultimosSellos = Number(d.sellos || 0);
+      resultadoEl.textContent =
+        "Cliente: " + (d.nombre || id) +
+        "\nSellos: " + ultimosSellos + " / 5" +
+        "\nPróximo mantenimiento: " + (d.proximoMantenimiento || "20 días");
+    }
 
     document.getElementById("buscar").addEventListener("click", async () => {
       const id = document.getElementById("telefono").value.trim();
       if (!id) {
-        resultadoEl.textContent = "Escribe un teléfono o código de clienta.";
+        resultadoEl.textContent = "Escribe un teléfono o DNI de clienta.";
         return;
       }
       try {
-        const snap = await getDoc(doc(db, "clientas", id));
-        if (!snap.exists()) {
-          resultadoEl.textContent = "No se encontró registro para: " + id;
-          return;
-        }
-        const d = snap.data();
-        resultadoEl.textContent =
-          "Clienta: " + (d.nombre || id) +
-          "\nSellos: " + (d.sellos || 0) + "/5" +
-          "\nPróximo mantenimiento: " + (d.proximoMantenimiento || "20 días");
+        await consultarCliente(id);
       } catch (e) {
         resultadoEl.textContent = "Error al leer Firestore: " + e.message;
+      }
+    });
+
+    document.getElementById("crearCliente").addEventListener("click", async () => {
+      const id = document.getElementById("telefono").value.trim();
+      const nombre = document.getElementById("nombreNueva").value.trim();
+      if (!id || !nombre) {
+        resultadoEl.textContent = "Ingresa el teléfono/DNI y el nombre de la clienta.";
+        return;
+      }
+      try {
+        await setDoc(doc(db, "clientas", id), {
+          nombre,
+          sellos: 0,
+          proximoMantenimiento: "20 días",
+          actualizadoEn: serverTimestamp()
+        });
+        document.getElementById("nombreNueva").value = "";
+        await consultarCliente(id);
+      } catch (e) {
+        resultadoEl.textContent = "No se pudo registrar: " + e.message;
+      }
+    });
+
+    document.getElementById("btnLogin").addEventListener("click", async () => {
+      const correo = document.getElementById("correoAdmin").value.trim();
+      const clave = document.getElementById("claveAdmin").value;
+      try {
+        await signInWithEmailAndPassword(auth, correo, clave);
+      } catch (e) {
+        alert("Error de acceso: " + e.message);
+      }
+    });
+
+    document.getElementById("btnLogout").addEventListener("click", () => signOut(auth));
+
+    document.getElementById("sumarSello").addEventListener("click", async () => {
+      if (!ultimoIdConsultado) return alert("Primero consulta una clienta.");
+      const nuevos = (ultimosSellos + 1) > 5 ? 5 : (ultimosSellos + 1);
+      try {
+        await updateDoc(doc(db, "clientas", ultimoIdConsultado), {
+          sellos: nuevos,
+          actualizadoEn: serverTimestamp()
+        });
+        await consultarCliente(ultimoIdConsultado);
+      } catch (e) {
+        alert("No se pudo actualizar: " + e.message);
+      }
+    });
+
+    document.getElementById("resetSellos").addEventListener("click", async () => {
+      if (!ultimoIdConsultado) return alert("Primero consulta una clienta.");
+      try {
+        await updateDoc(doc(db, "clientas", ultimoIdConsultado), {
+          sellos: 0,
+          actualizadoEn: serverTimestamp()
+        });
+        await consultarCliente(ultimoIdConsultado);
+      } catch (e) {
+        alert("No se pudo reiniciar: " + e.message);
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        loginAdminEl.classList.add("oculto");
+        panelAdminEl.classList.remove("oculto");
+        infoAdminEl.textContent = "Sesión activa: " + user.email;
+      } else {
+        loginAdminEl.classList.remove("oculto");
+        panelAdminEl.classList.add("oculto");
       }
     });
   </script>
