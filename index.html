@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JV NAILS STUDIO — Tarjeta Digital</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f6f1fb; color: #2b1d38; margin: 0; padding: 24px; }
+    .card { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 20px; padding: 24px; box-shadow: 0 10px 30px rgba(74,39,107,.1); }
+    h1 { margin: 0 0 4px; font-size: 24px; color: #5b2d82; }
+    .sub { margin: 0 0 16px; color: #6d5b7b; font-size: 14px; }
+    .status { display: inline-block; padding: 6px 12px; border-radius: 999px; background: #efe4fa; color: #5b2d82; font-size: 13px; font-weight: 600; }
+    input, button { width: 100%; box-sizing: border-box; margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-size: 15px; }
+    input { border: 1px solid #d5c5e6; }
+    button { border: 0; background: #6d3b9e; color: #fff; font-weight: 600; cursor: pointer; }
+    .out { margin-top: 16px; padding: 14px; border-radius: 12px; background: #faf6fd; font-size: 14px; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>JV NAILS STUDIO</h1>
+    <p class="sub">María Amaro · Tel. 931826799</p>
+    <div id="estado" class="status">Conectando a Firebase...</div>
+
+    <input id="telefono" type="tel" placeholder="Teléfono o DNI de la clienta" />
+    <button id="buscar" type="button">Consultar tarjeta</button>
+    <div id="resultado" class="out">Ingresa un número para ver sellos y mantenimiento (20 días).</div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAxpjv6EXfI-oMc76pDuR_wY70jJH0WXKY",
+      authDomain: "jv-nails-studio-9a805.firebaseapp.com",
+      projectId: "jv-nails-studio-9a805",
+      storageBucket: "jv-nails-studio-9a805.firebasestorage.app",
+      messagingSenderId: "1086111425976",
+      appId: "1:1086111425976:web:3c8a4d19692a2480155b4d"
+    };
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const db = getFirestore(app);
+    const estadoEl = document.getElementById("estado");
+    const resultadoEl = document.getElementById("resultado");
+
+    estadoEl.textContent = "Conectado en vivo (Firebase)";
+
+    document.getElementById("buscar").addEventListener("click", async () => {
+      const id = document.getElementById("telefono").value.trim();
+      if (!id) {
+        resultadoEl.textContent = "Escribe un teléfono o código de clienta.";
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, "clientas", id));
+        if (!snap.exists()) {
+          resultadoEl.textContent = "No se encontró registro para: " + id;
+          return;
+        }
+        const d = snap.data();
+        resultadoEl.textContent =
+          "Clienta: " + (d.nombre || id) +
+          "\nSellos: " + (d.sellos || 0) + "/5" +
+          "\nPróximo mantenimiento: " + (d.proximoMantenimiento || "20 días");
+      } catch (e) {
+        resultadoEl.textContent = "Error al leer Firestore: " + e.message;
+      }
+    });
+  </script>
+</body>
+</html>
