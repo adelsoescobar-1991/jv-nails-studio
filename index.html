@@ -58,142 +58,147 @@
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-    import {
-      getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    updateDoc,
+    serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import {
+    getAuth,
+    signInWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyAxpjv6EXFi-oMc76pDuR_wY70jJHOWXKY",
-      authDomain: "jv-nails-studio-9a805.firebaseapp.com",
-      projectId: "jv-nails-studio-9a805",
-      storageBucket: "jv-nails-studio-9a805.firebasestorage.app",
-      messagingSenderId: "1086111425976",
-      appId: "1:1086111425976:web:3c8a4d19692a2480155b4d"
-    };
+  const firebaseConfig = {
+    apiKey: "AIzaSyAxpjv6EXFI-oMc76pDuR_wY70jJHOWXKY",
+    authDomain: "jv-nails-studio-9a805.firebaseapp.com",
+    projectId: "jv-nails-studio-9a805",
+    storageBucket: "jv-nails-studio-9a805.firebasestorage.app",
+    messagingSenderId: "1086111425976",
+    appId: "1:1086111425976:web:3c8a4d19692a2480155b4d"
+  };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    const auth = getAuth(app);
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
 
-    const estadoEl = document.getElementById("estado");
-    const resultadoEl = document.getElementById("resultado");
-    const boxRegistroEl = document.getElementById("boxRegistro");
-    const loginAdminEl = document.getElementById("loginAdmin");
-    const panelAdminEl = document.getElementById("panelAdmin");
-    const infoAdminEl = document.getElementById("infoAdmin");
+  const estadoEl = document.getElementById("estado");
+  const resultadoEl = document.getElementById("resultado");
+  const boxRegistroEl = document.getElementById("boxRegistro");
+  const loginAdminEl = document.getElementById("loginAdmin");
+  const panelAdminEl = document.getElementById("panelAdmin");
+  const infoAdminEl = document.getElementById("infoAdmin");
 
-    let ultimoIdConsultado = "";
-    let ultimosSellos = 0;
+  let ultimoIdConsultado = "";
+  let ultimosSellos = 0;
 
-    estadoEl.textContent = "Conectado en vivo (Firebase)";
-
-    async function consultarCliente(id) {
-      const ref = doc(db, "clientas", id);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) {
-        ultimoIdConsultado = id;
-        ultimosSellos = 0;
-        boxRegistroEl.classList.remove("oculto");
-        resultadoEl.textContent = "No se encontró registro para: " + id + "\nPuedes registrarla abajo con 0 sellos.";
-        return;
-      }
-      boxRegistroEl.classList.add("oculto");
-      const d = snap.data();
-      ultimoIdConsultado = id;
-      ultimosSellos = Number(d.sellos || 0);
-      resultadoEl.textContent =
-        "Cliente: " + (d.nombre || id) +
-        "\nSellos: " + ultimosSellos + " / 5" +
-        "\nPróximo mantenimiento: " + (d.proximoMantenimiento || "20 días");
+  async function consultarCliente(id) {
+    const snap = await getDoc(doc(db, "clientes", id));
+    if (!snap.exists()) {
+      ultimosSellos = 0;
+      boxRegistroEl.classList.remove("oculto");
+      resultadoEl.textContent = "Cliente no encontrada. Puedes registrarla abajo.";
+      return;
     }
+    const data = snap.data();
+    ultimosSellos = Number(data.sellos || 0);
+    boxRegistroEl.classList.add("oculto");
+    resultadoEl.textContent =
+      `Cliente: ${data.nombre || "Sin nombre"}\n` +
+      `Sellos: ${ultimosSellos} / 5\n` +
+      `Próximo mantenimiento: ${data.proximoMantenimiento || "20 días"}`;
+  }
 
-    document.getElementById("buscar").addEventListener("click", async () => {
-      const id = document.getElementById("telefono").value.trim();
-      if (!id) {
-        resultadoEl.textContent = "Escribe un teléfono o DNI de clienta.";
-        return;
-      }
-      try {
-        await consultarCliente(id);
-      } catch (e) {
-        resultadoEl.textContent = "Error al leer Firestore: " + e.message;
-      }
-    });
+  document.getElementById("buscar").addEventListener("click", async () => {
+    const id = document.getElementById("telefono").value.trim();
+    ultimoIdConsultado = id;
+    if (!id) {
+      resultadoEl.textContent = "Escribe un teléfono o DNI de cliente.";
+      return;
+    }
+    try {
+      await consultarCliente(id);
+    } catch (e) {
+      resultadoEl.textContent = "Error al leer Firestore: " + e.message;
+    }
+  });
 
-    document.getElementById("crearCliente").addEventListener("click", async () => {
-      const id = document.getElementById("telefono").value.trim();
-      const nombre = document.getElementById("nombreNueva").value.trim();
-      if (!id || !nombre) {
-        resultadoEl.textContent = "Ingresa el teléfono/DNI y el nombre de la clienta.";
-        return;
-      }
-      try {
-        await setDoc(doc(db, "clientas", id), {
-          nombre,
-          sellos: 0,
-          proximoMantenimiento: "20 días",
-          actualizadoEn: serverTimestamp()
-        });
-        document.getElementById("nombreNueva").value = "";
-        await consultarCliente(id);
-      } catch (e) {
-        resultadoEl.textContent = "No se pudo registrar: " + e.message;
-      }
-    });
+  document.getElementById("crearCliente").addEventListener("click", async () => {
+    const id = document.getElementById("telefono").value.trim();
+    const nombre = document.getElementById("nombreNueva").value.trim();
+    if (!id || !nombre) {
+      resultadoEl.textContent = "Ingresa el teléfono/DNI y el nombre de la cliente.";
+      return;
+    }
+    try {
+      await setDoc(doc(db, "clientes", id), {
+        nombre,
+        sellos: 0,
+        proximoMantenimiento: "20 días",
+        actualizadoEn: serverTimestamp()
+      });
+      document.getElementById("nombreNueva").value = "";
+      await consultarCliente(id);
+    } catch (e) {
+      resultadoEl.textContent = "No se pudo registrar: " + e.message;
+    }
+  });
 
-    document.getElementById("btnLogin").addEventListener("click", async () => {
-      const correo = document.getElementById("correoAdmin").value.trim();
-      const clave = document.getElementById("claveAdmin").value;
-      try {
-        await signInWithEmailAndPassword(auth, correo, clave);
-      } catch (e) {
-        alert("Error de acceso: " + e.message);
-      }
-    });
+  document.getElementById("btnLogin").addEventListener("click", async () => {
+    const correo = document.getElementById("correoAdmin").value.trim();
+    const clave = document.getElementById("claveAdmin").value;
+    try {
+      await signInWithEmailAndPassword(auth, correo, clave);
+    } catch (e) {
+      alert("Error de acceso: " + e.message);
+    }
+  });
 
-    document.getElementById("btnLogout").addEventListener("click", () => signOut(auth));
+  document.getElementById("btnLogout").addEventListener("click", () => signOut(auth));
 
-    document.getElementById("sumarSello").addEventListener("click", async () => {
-      if (!ultimoIdConsultado) return alert("Primero consulta una clienta.");
-      const nuevos = (ultimosSellos + 1) > 5 ? 5 : (ultimosSellos + 1);
-      try {
-        await updateDoc(doc(db, "clientas", ultimoIdConsultado), {
-          sellos: nuevos,
-          actualizadoEn: serverTimestamp()
-        });
-        await consultarCliente(ultimoIdConsultado);
-      } catch (e) {
-        alert("No se pudo actualizar: " + e.message);
-      }
-    });
+  document.getElementById("sumarSello").addEventListener("click", async () => {
+    if (!ultimoIdConsultado) return alert("Primero consulta a una cliente.");
+    const nuevos = (ultimosSellos + 1) > 5 ? (ultimosSellos + 1) : (ultimosSellos + 1);
+    try {
+      await updateDoc(doc(db, "clientes", ultimoIdConsultado), {
+        sellos: nuevos,
+        actualizadoEn: serverTimestamp()
+      });
+      await consultarCliente(ultimoIdConsultado);
+    } catch (e) {
+      alert("No se pudo actualizar: " + e.message);
+    }
+  });
 
-    document.getElementById("resetSellos").addEventListener("click", async () => {
-      if (!ultimoIdConsultado) return alert("Primero consulta una clienta.");
-      try {
-        await updateDoc(doc(db, "clientas", ultimoIdConsultado), {
-          sellos: 0,
-          actualizadoEn: serverTimestamp()
-        });
-        await consultarCliente(ultimoIdConsultado);
-      } catch (e) {
-        alert("No se pudo reiniciar: " + e.message);
-      }
-    });
+  document.getElementById("resetSellos").addEventListener("click", async () => {
+    if (!ultimoIdConsultado) return alert("Primero consulta a una cliente.");
+    try {
+      await updateDoc(doc(db, "clientes", ultimoIdConsultado), {
+        sellos: 0,
+        actualizadoEn: serverTimestamp()
+      });
+      await consultarCliente(ultimoIdConsultado);
+    } catch (e) {
+      alert("No se pudo reiniciar: " + e.message);
+    }
+  });
 
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        loginAdminEl.classList.add("oculto");
-        panelAdminEl.classList.remove("oculto");
-        infoAdminEl.textContent = "Sesión activa: " + user.email;
-      } else {
-        loginAdminEl.classList.remove("oculto");
-        panelAdminEl.classList.add("oculto");
-      }
-    });
-  </script>
+  onAuthStateChanged(auth, (usuario) => {
+    if (usuario) {
+      loginAdminEl.classList.add("oculto");
+      panelAdminEl.classList.remove("oculto");
+      infoAdminEl.textContent = "Sesión activa: " + usuario.email;
+    } else {
+      loginAdminEl.classList.remove("oculto");
+      panelAdminEl.classList.add("oculto");
+    }
+  });
+</script>
 </body>
 </html>
+
